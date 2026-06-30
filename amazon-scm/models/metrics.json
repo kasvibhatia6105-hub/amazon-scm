@@ -1,0 +1,15 @@
+{
+  "accuracy": 0.9931192660550459,
+  "feature_importance": {
+    "processing_time_hours": 0.43197481874588833,
+    "supplier_reliability_score": 0.265448286970401,
+    "shipping_distance_km": 0.2337853925956761,
+    "weather_condition": 0.03552985384261557,
+    "order_quantity": 0.013422614141488641,
+    "warehouse_inventory_level": 0.013082677677404349,
+    "shipping_method": 0.003586114202381594,
+    "order_priority": 0.003170241824144509
+  },
+  "n_train": 3484,
+  "n_test": 872
+}

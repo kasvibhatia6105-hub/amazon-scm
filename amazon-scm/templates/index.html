@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Delivery Risk Console</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+<div class="frame">
+
+  <header class="bar">
+    <div class="bar-left">
+      <span class="dot" id="status-dot"></span>
+      <span class="bar-label">DELIVERY RISK CONSOLE</span>
+    </div>
+    <div class="bar-right">
+      <span class="bar-meta">MODEL // RandomForest&middot;200</span>
+      <span class="bar-meta">ACC {{ "%.1f"|format(metrics.accuracy * 100) if metrics else "--" }}%</span>
+    </div>
+  </header>
+
+  <main class="grid">
+
+    <!-- Manifest / input panel -->
+    <section class="panel manifest">
+      <div class="panel-head">
+        <h1>Shipment Manifest</h1>
+        <p>Enter order parameters to assess delivery risk</p>
+      </div>
+
+      <form id="predict-form">
+        <div class="field-group">
+          <div class="field">
+            <label for="supplier_reliability_score">Supplier reliability <span class="unit">0&ndash;1</span></label>
+            <input type="number" id="supplier_reliability_score" min="0" max="1" step="0.01" value="0.82" required>
+          </div>
+          <div class="field">
+            <label for="warehouse_inventory_level">Warehouse inventory <span class="unit">units</span></label>
+            <input type="number" id="warehouse_inventory_level" min="0" value="2400" required>
+          </div>
+        </div>
+
+        <div class="field-group">
+          <div class="field">
+            <label for="order_quantity">Order quantity <span class="unit">units</span></label>
+            <input type="number" id="order_quantity" min="1" value="220" required>
+          </div>
+          <div class="field">
+            <label for="shipping_distance_km">Shipping distance <span class="unit">km</span></label>
+            <input type="number" id="shipping_distance_km" min="0" step="0.1" value="540" required>
+          </div>
+        </div>
+
+        <div class="field-group">
+          <div class="field">
+            <label for="processing_time_hours">Processing time <span class="unit">hrs</span></label>
+            <input type="number" id="processing_time_hours" min="0" step="0.1" value="14" required>
+          </div>
+          <div class="field">
+            <label for="shipping_method">Shipping method</label>
+            <select id="shipping_method" required>
+              {% for opt in categories.shipping_method %}
+              <option value="{{ opt }}">{{ opt }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+
+        <div class="field-group">
+          <div class="field">
+            <label for="weather_condition">Weather condition</label>
+            <select id="weather_condition" required>
+              {% for opt in categories.weather_condition %}
+              <option value="{{ opt }}">{{ opt }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="field">
+            <label for="order_priority">Order priority</label>
+            <select id="order_priority" required>
+              {% for opt in categories.order_priority %}
+              <option value="{{ opt }}">{{ opt }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+
+        <button type="submit" id="submit-btn">Assess Risk</button>
+      </form>
+    </section>
+
+    <!-- Result panel -->
+    <section class="panel result">
+      <div class="panel-head">
+        <h1>Risk Assessment</h1>
+        <p>Predicted delivery risk class with model confidence</p>
+      </div>
+
+      <div class="gauge-wrap">
+        <svg viewBox="0 0 240 140" class="gauge" id="gauge-svg">
+          <path d="M 20 130 A 100 100 0 0 1 220 130" class="gauge-track gauge-zone-low"/>
+          <path d="M 220 130 A 100 100 0 0 1 220 130" class="gauge-track gauge-zone-med" id="zone-med"/>
+          <path d="M 220 130 A 100 100 0 0 1 220 130" class="gauge-track gauge-zone-high" id="zone-high"/>
+          <line x1="120" y1="130" x2="120" y2="40" id="needle" class="needle"/>
+          <circle cx="120" cy="130" r="6" class="needle-hub"/>
+        </svg>
+        <div class="gauge-readout">
+          <span class="gauge-value" id="risk-label">&mdash;</span>
+          <span class="gauge-sub" id="risk-confidence">Awaiting input</span>
+        </div>
+      </div>
+
+      <div class="prob-list" id="prob-list">
+        <div class="prob-row" data-class="Low">
+          <span class="prob-name">Low</span>
+          <div class="prob-bar-track"><div class="prob-bar-fill" style="width:0%"></div></div>
+          <span class="prob-pct">0%</span>
+        </div>
+        <div class="prob-row" data-class="Medium">
+          <span class="prob-name">Medium</span>
+          <div class="prob-bar-track"><div class="prob-bar-fill" style="width:0%"></div></div>
+          <span class="prob-pct">0%</span>
+        </div>
+        <div class="prob-row" data-class="High">
+          <span class="prob-name">High</span>
+          <div class="prob-bar-track"><div class="prob-bar-fill" style="width:0%"></div></div>
+          <span class="prob-pct">0%</span>
+        </div>
+      </div>
+
+      <div class="footnote" id="error-box"></div>
+    </section>
+
+    {% if metrics and metrics.feature_importance %}
+    <section class="panel importance">
+      <div class="panel-head">
+        <h1>Feature Importance</h1>
+        <p>What the model weighs most heavily, from training</p>
+      </div>
+      <div class="importance-list">
+        {% for feat, score in metrics.feature_importance.items() %}
+        <div class="imp-row">
+          <span class="imp-name">{{ feat.replace('_', ' ') }}</span>
+          <div class="imp-bar-track"><div class="imp-bar-fill" style="width: {{ (score * 100 / metrics.feature_importance.values()|max) }}%"></div></div>
+          <span class="imp-score">{{ "%.3f"|format(score) }}</span>
+        </div>
+        {% endfor %}
+      </div>
+    </section>
+    {% endif %}
+
+  </main>
+</div>
+
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>

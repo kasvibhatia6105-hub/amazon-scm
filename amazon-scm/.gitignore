@@ -1,0 +1,17 @@
+# Jupyter
+.ipynb_checkpoints/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.env
+
+# OS
+.DS_Store
+
+# Keep models/ committed (needed for the dashboard to work out of the box).
+# If you'd rather not commit binary model files, uncomment below and add a
+# training step to your deploy process instead:
+# models/*.pkl
